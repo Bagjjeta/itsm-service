@@ -19,7 +19,7 @@ public class CommentController {
 
     private final CommentService commentService;
 
-    @PostMapping("tickets/{ticketId}/comments")
+    @PostMapping("/tickets/{ticketId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Dodaj komentarz do zgłoszenia")
     public CommentResponse addComment(

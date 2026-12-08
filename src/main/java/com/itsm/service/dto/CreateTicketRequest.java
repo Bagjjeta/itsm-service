@@ -10,5 +10,4 @@ public class CreateTicketRequest {
     private String description;
     private TicketCategory category;
     private TicketPriority priority;
-    private Long reporterId;
 }

@@ -6,8 +6,10 @@ import com.itsm.service.dto.UpdateTicketRequest;
 import com.itsm.service.model.*;
 import com.itsm.service.repository.TicketRepository;
 import com.itsm.service.repository.UserRepository;
+import com.itsm.service.security.CurrentUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,13 +23,10 @@ public class TicketService {
 
     private final TicketRepository ticketRepository;
     private final UserRepository userRepository;
+    private final CurrentUserService currentUserService;
 
     public TicketResponse createTicket(CreateTicketRequest request) {
-        User reporter = userRepository.findById(request.getReporterId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Nie znaleziono użytkownika zgłaszającego o ID: " + request.getReporterId()
-                ));
+        User reporter = currentUserService.getCurrentUser();
 
         Ticket ticket = new Ticket();
         ticket.setTitle(request.getTitle());
@@ -41,7 +40,6 @@ public class TicketService {
         return TicketResponse.fromEntity(saved);
     }
 
-    @Transactional(readOnly = true)
     public List<TicketResponse> getTickets(
             TicketStatus status,
             TicketPriority priority,
@@ -49,20 +47,29 @@ public class TicketService {
             Long reporterId,
             Long assigneeId
     ) {
-        return ticketRepository.findByFilters(status, priority, category, reporterId, assigneeId)
+        User currentUser = currentUserService.getCurrentUser();
+        Long effectiveReporterId = (currentUser.getRole() == Role.EMPLOYEE)
+                ? currentUser.getId()
+                : reporterId;
+
+        return ticketRepository.findByFilters(status, priority, category, effectiveReporterId, assigneeId)
                 .stream()
                 .map(TicketResponse::fromEntity)
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public TicketResponse getTicketById(Long id) {
+        User currentUser = currentUserService.getCurrentUser();
         Ticket ticket = findTicketOrThrow(id);
+        ensureCanAccessTicket(ticket, currentUser);
+
         return TicketResponse.fromEntity(ticket);
     }
 
     public TicketResponse updateTicket(Long id, UpdateTicketRequest request) {
+        User currentUser = currentUserService.getCurrentUser();
         Ticket ticket = findTicketOrThrow(id);
+        ensureCanAccessTicket(ticket, currentUser);
         ensureNotClosed(ticket);
 
         ticket.setTitle(request.getTitle());
@@ -119,6 +126,13 @@ public class TicketService {
     private void ensureNotClosed(Ticket ticket) {
         if (ticket.getStatus() == TicketStatus.CLOSED) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Zgłoszenie jest zamknięte (CLOSED) i nie może być modyfikowane.");
+        }
+    }
+
+    private void ensureCanAccessTicket(Ticket ticket, User currentUser) {
+        if (currentUser.getRole() == Role.EMPLOYEE
+                && !ticket.getReporter().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("Brak dostępu do tego zgłoszenia.");
         }
     }
 }
