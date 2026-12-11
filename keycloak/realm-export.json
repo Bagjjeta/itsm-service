@@ -2493,5 +2493,64 @@
   },
   "clientPolicies": {
     "policies": []
-  }
+  },
+  "users": [
+    {
+      "username": "jan.kowalski",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jan",
+      "lastName": "Kowalski",
+      "email": "jan.kowalski@itsm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "haslo123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-itsm",
+        "EMPLOYEE"
+      ]
+    },
+    {
+      "username": "anna.nowak",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Anna",
+      "lastName": "Nowak",
+      "email": "anna.nowak@itsm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "haslo123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-itsm",
+        "IT_SPECIALIST"
+      ]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Piotr",
+      "lastName": "Wiśniewski",
+      "email": "admin@itsm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "haslo123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-itsm",
+        "ADMIN"
+      ]
+    }
+  ]
 }
