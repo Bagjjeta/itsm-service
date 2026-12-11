@@ -37,3 +37,6 @@ build/
 
 ### macOS ###
 .DS_Store
+
+### docs temporary ###
+docs/
