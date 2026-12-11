@@ -5,13 +5,15 @@ import com.itsm.service.dto.CreateCommentRequest;
 import com.itsm.service.exception.BadRequestException;
 import com.itsm.service.exception.ResourceNotFoundException;
 import com.itsm.service.model.Comment;
+import com.itsm.service.model.Role;
 import com.itsm.service.model.Ticket;
 import com.itsm.service.model.TicketStatus;
 import com.itsm.service.model.User;
 import com.itsm.service.repository.CommentRepository;
 import com.itsm.service.repository.TicketRepository;
-import com.itsm.service.repository.UserRepository;
+import com.itsm.service.security.CurrentUserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,12 +25,15 @@ public class CommentService {
 
     private final CommentRepository commentRepository;
     private final TicketRepository ticketRepository;
-    private final UserRepository userRepository;
+    private final CurrentUserService currentUserService;
 
     @Transactional
     public CommentResponse addComment(Long ticketId, CreateCommentRequest request) {
+        User author = currentUserService.getCurrentUser();
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new ResourceNotFoundException("Nie znaleziono zgłoszenia o ID: " + ticketId));
+
+        ensureCanAccessTicket(ticket, author);
 
         if (ticket.getStatus() == TicketStatus.CLOSED) {
             throw new BadRequestException("Nie można dodać komentarza do zamkniętego zgłoszenia (CLOSED).");
@@ -37,9 +42,6 @@ public class CommentService {
         if (request.content() == null || request.content().isBlank()) {
             throw new BadRequestException("Treść komentarza nie może być pusta.");
         }
-
-        User author = userRepository.findById(request.authorId())
-                .orElseThrow(() -> new ResourceNotFoundException("Nie znaleziono użytkownika (autora) o ID: " + request.authorId()));
 
         Comment comment = Comment.builder()
                 .ticket(ticket)
@@ -51,11 +53,13 @@ public class CommentService {
         return CommentResponse.fromEntity(savedComment);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<CommentResponse> getCommentsByTicketId(Long ticketId) {
-        if (!ticketRepository.existsById(ticketId)) {
-            throw new ResourceNotFoundException("Nie znaleziono zgłoszenia o ID: " + ticketId);
-        }
+        User currentUser = currentUserService.getCurrentUser();
+        Ticket ticket = ticketRepository.findById(ticketId)
+                .orElseThrow(() -> new ResourceNotFoundException("Nie znaleziono zgłoszenia o ID: " + ticketId));
+
+        ensureCanAccessTicket(ticket, currentUser);
 
         return commentRepository.findByTicketIdOrderByCreatedAtAsc(ticketId).stream()
                 .map(CommentResponse::fromEntity)
@@ -68,5 +72,12 @@ public class CommentService {
             throw new ResourceNotFoundException("Nie znaleziono komentarza o ID: " + commentId);
         }
         commentRepository.deleteById(commentId);
+    }
+
+    private void ensureCanAccessTicket(Ticket ticket, User currentUser) {
+        if (currentUser.getRole() == Role.EMPLOYEE
+                && !ticket.getReporter().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("Brak dostępu do komentarzy tego zgłoszenia.");
+        }
     }
 }

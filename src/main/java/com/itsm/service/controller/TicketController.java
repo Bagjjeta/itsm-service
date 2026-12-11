@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -55,18 +56,21 @@ public class TicketController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('IT_SPECIALIST', 'ADMIN')")
     @Operation(summary = "Zmień status zgłoszenia w ramach Workflow")
     public TicketResponse changeStatus(@PathVariable Long id, @RequestParam TicketStatus status) {
         return ticketService.changeStatus(id, status);
     }
 
     @PatchMapping("/{id}/assign")
+    @PreAuthorize("hasAnyRole('IT_SPECIALIST', 'ADMIN')")
     @Operation(summary = "Przypisz realizatora IT do zgłoszenia")
     public TicketResponse assignTicket(@PathVariable Long id, @RequestParam Long assigneeId) {
         return ticketService.assignTicket(id, assigneeId);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Usuń zgłoszenie")
     public void deleteTicket(@PathVariable Long id) {
