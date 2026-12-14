@@ -26,7 +26,13 @@ public class TicketService {
     private final CurrentUserService currentUserService;
 
     public TicketResponse createTicket(CreateTicketRequest request) {
-        User reporter = currentUserService.getCurrentUser();
+        User reporter = (request.getReporterId() != null)
+                ? userRepository.findById(request.getReporterId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Nie znaleziono użytkownika zgłaszającego o ID: " + request.getReporterId()
+                ))
+                : currentUserService.getCurrentUser();
 
         Ticket ticket = new Ticket();
         ticket.setTitle(request.getTitle());

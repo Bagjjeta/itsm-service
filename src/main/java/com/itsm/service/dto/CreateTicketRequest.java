@@ -6,6 +6,7 @@ import lombok.Data;
 
 @Data
 public class CreateTicketRequest {
+    private Long reporterId;
     private String title;
     private String description;
     private TicketCategory category;

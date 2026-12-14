@@ -30,40 +30,51 @@ public class CurrentUserService {
 
         String keycloakId = jwt.getSubject();
         String email = jwt.getClaimAsString("email");
+        if (email == null || email.isBlank()) {
+            email = jwt.getClaimAsString("preferred_username");
+        }
         String firstName = jwt.getClaimAsString("given_name");
         String lastName = jwt.getClaimAsString("family_name");
+        String department = jwt.getClaimAsString("department");
         Role role = resolveRole(jwt);
 
+        String finalEmail = email;
         return userRepository.findByKeycloakId(keycloakId)
-                .map(user -> syncUserIfNeeded(user, firstName, lastName, role))
-                .orElseGet(() -> linkByEmailOrCreate(keycloakId, email, firstName, lastName, role));
+                .map(user -> syncUserIfNeeded(user, firstName, lastName, department, role))
+                .orElseGet(() -> linkByEmailOrCreate(keycloakId, finalEmail, firstName, lastName, department, role));
     }
 
-    private User linkByEmailOrCreate(String keycloakId, String email, String firstName, String lastName, Role role) {
-        if (email != null) {
+    private User linkByEmailOrCreate(String keycloakId, String email, String firstName, String lastName, String department, Role role) {
+        if (email != null && !email.isBlank()) {
             return userRepository.findByEmail(email)
                     .map(existing -> {
                         existing.setKeycloakId(keycloakId);
+                        if (firstName != null) existing.setFirstName(firstName);
+                        if (lastName != null) existing.setLastName(lastName);
+                        if (department != null && !department.isBlank()) {
+                            existing.setDepartment(department);
+                        }
                         existing.setRole(role);
                         return userRepository.save(existing);
                     })
-                    .orElseGet(() -> createUser(keycloakId, email, firstName, lastName, role));
+                    .orElseGet(() -> createUser(keycloakId, email, firstName, lastName, department, role));
         }
-        return createUser(keycloakId, keycloakId + "@itsm.local", firstName, lastName, role);
+        return createUser(keycloakId, keycloakId + "@itsm.local", firstName, lastName, department, role);
     }
 
-    private User createUser(String keycloakId, String email, String firstName, String lastName, Role role) {
+    private User createUser(String keycloakId, String email, String firstName, String lastName, String department, Role role) {
         User user = User.builder()
                 .keycloakId(keycloakId)
                 .email(email)
                 .firstName(firstName != null ? firstName : "Unknown")
                 .lastName(lastName != null ? lastName : "User")
+                .department(department != null && !department.isBlank() ? department : "Ogólny")
                 .role(role)
                 .build();
         return userRepository.save(user);
     }
 
-    private User syncUserIfNeeded(User user, String firstName, String lastName, Role role) {
+    private User syncUserIfNeeded(User user, String firstName, String lastName, String department, Role role) {
         boolean changed = false;
         if (user.getRole() != role) {
             user.setRole(role);
@@ -75,6 +86,10 @@ public class CurrentUserService {
         }
         if (lastName != null && !lastName.equals(user.getLastName())) {
             user.setLastName(lastName);
+            changed = true;
+        }
+        if (department != null && !department.isBlank() && !department.equals(user.getDepartment())) {
+            user.setDepartment(department);
             changed = true;
         }
         return changed ? userRepository.save(user) : user;
