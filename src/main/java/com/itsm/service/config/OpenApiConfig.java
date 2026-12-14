@@ -55,7 +55,7 @@ public class OpenApiConfig {
                 return;
             }
             openApi.getPaths().forEach((path, pathItem) -> {
-                if (path.equals("/api/health")) {
+                if (path.equals("/api/health") || path.equals("/api/auth/config")) {
                     return;
                 }
                 pathItem.readOperations().forEach(operation -> {
