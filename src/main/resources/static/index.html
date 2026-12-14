@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ITSM Service Desk – System zarządzania zgłoszeniami</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3"></div>
+
+<div id="authLoadingView" class="min-vh-100 d-flex flex-column justify-content-center align-items-center">
+    <div class="spinner-border text-primary mb-3" role="status"></div>
+    <p class="text-muted">Łączenie z systemem uwierzytelniania...</p>
+</div>
+
+<div id="loginView" class="min-vh-100 d-none align-items-center justify-content-center p-3">
+    <div class="card login-card border-0 shadow-sm text-center p-4 p-md-5">
+        <div class="mb-3">
+            <span class="login-icon-wrapper d-inline-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary">
+                <i class="bi bi-headset fs-1"></i>
+            </span>
+        </div>
+        <h1 class="h3 fw-bold mb-2">System zarządzania zgłoszeniami (ITSM)</h1>
+        <p class="text-muted mb-4">
+            Zgłaszaj awarie, wnioskuj o dostępy i śledź status realizacji swoich zgłoszeń IT w jednym miejscu.
+        </p>
+        <button id="btnLogin" class="btn btn-primary btn-lg w-100 d-flex align-items-center justify-content-center gap-2">
+            <i class="bi bi-box-arrow-in-right"></i>
+            Zaloguj się przez Keycloak
+        </button>
+    </div>
+</div>
+
+<div id="dashboardView" class="d-none">
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" href="/">
+                <i class="bi bi-tools text-info"></i>
+                ITSM Service Desk
+            </a>
+
+            <div class="d-flex align-items-center gap-3 ms-auto flex-wrap">
+                <div class="text-white d-flex align-items-center gap-2">
+                    <i class="bi bi-person-circle fs-5 text-secondary"></i>
+                    <span id="navUserName" class="fw-medium">Ładowanie...</span>
+                    <span id="navUserRoleBadge" class="badge rounded-pill bg-secondary">-</span>
+                </div>
+
+                <a href="/swagger-ui/index.html" target="_blank" rel="noopener"
+                   class="btn btn-outline-light btn-sm d-flex align-items-center gap-1">
+                    <i class="bi bi-code-slash"></i>
+                    API Docs
+                </a>
+
+                <button id="btnLogout" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1">
+                    <i class="bi bi-box-arrow-right"></i>
+                    Wyloguj
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4">
+
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-lg-3">
+                <div class="card stat-card border-0 shadow-sm h-100">
+                    <div class="card-body d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="text-muted small text-uppercase fw-semibold">Wszystkie</div>
+                            <div id="statTotal" class="fs-2 fw-bold text-dark">0</div>
+                        </div>
+                        <div class="stat-icon bg-secondary bg-opacity-10 text-secondary">
+                            <i class="bi bi-collection"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-lg-3">
+                <div class="card stat-card border-0 shadow-sm h-100">
+                    <div class="card-body d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="text-muted small text-uppercase fw-semibold">Nowe</div>
+                            <div id="statNew" class="fs-2 fw-bold text-primary">0</div>
+                        </div>
+                        <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                            <i class="bi bi-plus-circle"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-lg-3">
+                <div class="card stat-card border-0 shadow-sm h-100">
+                    <div class="card-body d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="text-muted small text-uppercase fw-semibold">W realizacji</div>
+                            <div id="statInProgress" class="fs-2 fw-bold text-warning">0</div>
+                        </div>
+                        <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                            <i class="bi bi-hourglass-split"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-lg-3">
+                <div class="card stat-card border-0 shadow-sm h-100">
+                    <div class="card-body d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="text-muted small text-uppercase fw-semibold">Rozwiązane / Zamknięte</div>
+                            <div id="statDone" class="fs-2 fw-bold text-success">0</div>
+                        </div>
+                        <div class="stat-icon bg-success bg-opacity-10 text-success">
+                            <i class="bi bi-check-circle"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-6 col-md-2">
+                        <label for="filterStatus" class="form-label small text-muted mb-1">Status</label>
+                        <select id="filterStatus" class="form-select form-select-sm">
+                            <option value="">Wszystkie</option>
+                            <option value="NEW">Nowe</option>
+                            <option value="IN_PROGRESS">W realizacji</option>
+                            <option value="RESOLVED">Rozwiązane</option>
+                            <option value="CLOSED">Zamknięte</option>
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-2">
+                        <label for="filterPriority" class="form-label small text-muted mb-1">Priorytet</label>
+                        <select id="filterPriority" class="form-select form-select-sm">
+                            <option value="">Wszystkie</option>
+                            <option value="LOW">Niski</option>
+                            <option value="MEDIUM">Średni</option>
+                            <option value="HIGH">Wysoki</option>
+                            <option value="CRITICAL">Krytyczny</option>
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-2">
+                        <label for="filterCategory" class="form-label small text-muted mb-1">Kategoria</label>
+                        <select id="filterCategory" class="form-select form-select-sm">
+                            <option value="">Wszystkie</option>
+                            <option value="HARDWARE">Sprzęt</option>
+                            <option value="ACCESS">Dostępy</option>
+                            <option value="FAILURE">Awarie</option>
+                            <option value="SOFTWARE">Oprogramowanie</option>
+                            <option value="OTHER">Inne</option>
+                        </select>
+                    </div>
+
+                    <div id="filterAssigneeWrapper" class="col-6 col-md-2">
+                        <label for="filterAssignee" class="form-label small text-muted mb-1">Realizator IT</label>
+                        <select id="filterAssignee" class="form-select form-select-sm">
+                            <option value="">Wszyscy</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end mt-2 mt-md-0">
+                        <button id="btnClearFilters" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-x-circle me-1"></i>Wyczyść filtry
+                        </button>
+                        <button id="btnOpenNewTicket" class="btn btn-primary btn-sm fw-medium"
+                                data-bs-toggle="modal" data-bs-target="#createTicketModal">
+                            <i class="bi bi-plus-lg me-1"></i>Nowe zgłoszenie
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 mb-0 fw-semibold">
+                    <i class="bi bi-list-task me-2 text-primary"></i>Lista zgłoszeń
+                </h2>
+            </div>
+
+            <div class="card-body p-0">
+                <div id="ticketsLoading" class="text-center py-5 d-none">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="text-muted small mt-2 mb-0">Ładowanie zgłoszeń...</p>
+                </div>
+
+                <div id="ticketsEmpty" class="text-center py-5 d-none">
+                    <i class="bi bi-inbox fs-1 text-muted"></i>
+                    <p class="text-muted mt-2 mb-0">Brak zgłoszeń spełniających kryteria.</p>
+                </div>
+
+                <div id="ticketsTableWrapper" class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">#ID</th>
+                            <th>Tytuł</th>
+                            <th>Kategoria</th>
+                            <th>Priorytet</th>
+                            <th>Status</th>
+                            <th>Zgłaszający</th>
+                            <th>Realizator</th>
+                            <th class="pe-3">Data utworzenia</th>
+                        </tr>
+                        </thead>
+                        <tbody id="ticketsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+</div>
+
+<div class="modal fade" id="createTicketModal" tabindex="-1" aria-labelledby="createTicketModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form id="createTicketForm">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold" id="createTicketModalLabel">
+                        <i class="bi bi-plus-circle text-primary me-2"></i>Nowe zgłoszenie
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="ticketTitle" class="form-label fw-medium">Tytuł <span class="text-danger">*</span></label>
+                        <input type="text" id="ticketTitle" class="form-control" maxlength="200"
+                               placeholder="np. Nie działa drukarka w pokoju 204" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="ticketDescription" class="form-label fw-medium">Opis problemu <span class="text-danger">*</span></label>
+                        <textarea id="ticketDescription" class="form-control" rows="4"
+                                  placeholder="Opisz dokładnie problem lub potrzebę..." required></textarea>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="ticketCategory" class="form-label fw-medium">Kategoria</label>
+                            <select id="ticketCategory" class="form-select" required>
+                                <option value="HARDWARE">Sprzęt</option>
+                                <option value="SOFTWARE">Oprogramowanie</option>
+                                <option value="ACCESS">Dostępy</option>
+                                <option value="FAILURE">Awarie</option>
+                                <option value="OTHER">Inne</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="ticketPriority" class="form-label fw-medium">Priorytet</label>
+                            <select id="ticketPriority" class="form-select" required>
+                                <option value="LOW">Niski</option>
+                                <option value="MEDIUM" selected>Średni</option>
+                                <option value="HIGH">Wysoki</option>
+                                <option value="CRITICAL">Krytyczny</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+                    <button id="btnSubmitTicket" type="submit" class="btn btn-primary">
+                        <i class="bi bi-send me-1"></i>Utwórz zgłoszenie
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>
