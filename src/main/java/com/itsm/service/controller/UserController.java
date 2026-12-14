@@ -32,7 +32,6 @@ public class UserController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('IT_SPECIALIST', 'ADMIN')")
     @Operation(summary = "Pobierz listę użytkowników (opcjonalne filtrowanie po roli)")
     public List<UserResponse> getUsers(@RequestParam(required = false) Role role) {
         return userService.getUsers(role);
@@ -45,7 +44,6 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('IT_SPECIALIST', 'ADMIN')")
     @Operation(summary = "Pobierz szczegóły użytkownika po ID")
     public UserResponse getUserById(@PathVariable Long id) {
         return userService.getUserById(id);
