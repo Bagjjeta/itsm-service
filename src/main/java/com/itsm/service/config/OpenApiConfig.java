@@ -29,7 +29,6 @@ public class OpenApiConfig {
 
         return new OpenAPI()
                 .info(new Info().title("ITSM Service API").version("1.0"))
-                .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME_NAME))
                 .components(new Components()
                         .addSecuritySchemes(SECURITY_SCHEME_NAME, new SecurityScheme()
                                 .type(SecurityScheme.Type.OAUTH2)
@@ -59,6 +58,7 @@ public class OpenApiConfig {
                     return;
                 }
                 pathItem.readOperations().forEach(operation -> {
+                    operation.addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME_NAME));
                     operation.getResponses().addApiResponse("401",
                             new ApiResponse().description("Brak uwierzytelnienia – wymagany poprawny token JWT (kliknij Authorize)"));
                     operation.getResponses().addApiResponse("403",
