@@ -1,6 +1,7 @@
 {
   "id" : "0f48ac50-c453-4ad4-a3c6-c85e41b4322d",
   "realm" : "itsm",
+  "loginTheme" : "itsm-dark",
   "notBefore" : 0,
   "defaultSignatureAlgorithm" : "RS256",
   "revokeRefreshToken" : false,

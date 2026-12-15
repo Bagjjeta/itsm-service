@@ -1,257 +1,304 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="pl" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ITSM Service Desk – System zarządzania zgłoszeniami</title>
+    <title>ITSM Service Desk – Panel zgłoszeń</title>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Fonty: Inter + JetBrains Mono (dla ID i dat) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+                    },
+                    colors: {
+                        surface: {
+                            950: '#0b0f0d',
+                            900: '#121815',
+                            800: '#18201c',
+                            700: '#232f29'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
     <link href="/css/style.css" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body class="bg-surface-950 text-zinc-100 font-sans antialiased min-h-screen">
 
-<div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3"></div>
+<!-- Kontener na powiadomienia (toasty) -->
+<div id="toastContainer" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 w-full max-w-sm pointer-events-none"></div>
 
-<div id="authLoadingView" class="min-vh-100 d-flex flex-column justify-content-center align-items-center">
-    <div class="spinner-border text-primary mb-3" role="status"></div>
-    <p class="text-muted">Łączenie z systemem uwierzytelniania...</p>
+<!-- Stan ładowania podczas natychmiastowego przekierowania do Keycloaka -->
+<div id="authLoadingView" class="min-h-screen flex flex-col items-center justify-center gap-3">
+    <div class="animate-spin inline-block size-8 border-[3px] border-current border-t-transparent text-emerald-500 rounded-full" role="status"></div>
+    <p class="text-sm text-zinc-400">Przekierowywanie do logowania ITSM...</p>
 </div>
 
-<div id="loginView" class="min-vh-100 d-none align-items-center justify-content-center p-3">
-    <div class="card login-card border-0 shadow-sm text-center p-4 p-md-5">
-        <div class="mb-3">
-            <span class="login-icon-wrapper d-inline-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary">
-                <i class="bi bi-headset fs-1"></i>
-            </span>
-        </div>
-        <h1 class="h3 fw-bold mb-2">System zarządzania zgłoszeniami (ITSM)</h1>
-        <p class="text-muted mb-4">
-            Zgłaszaj awarie, wnioskuj o dostępy i śledź status realizacji swoich zgłoszeń IT w jednym miejscu.
-        </p>
-        <button id="btnLogin" class="btn btn-primary btn-lg w-100 d-flex align-items-center justify-content-center gap-2">
-            <i class="bi bi-box-arrow-in-right"></i>
-            Zaloguj się przez Keycloak
-        </button>
-    </div>
-</div>
+<!-- Główny Dashboard -->
+<div id="dashboardView" class="hidden min-h-screen flex flex-col">
 
-<div id="dashboardView" class="d-none">
-
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
-        <div class="container">
-            <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" href="/">
-                <i class="bi bi-tools text-info"></i>
-                ITSM Service Desk
+    <!-- Pasek nawigacji (Preline Header) -->
+    <header class="sticky top-0 z-40 w-full bg-surface-900/95 backdrop-blur border-b border-surface-700">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <a href="/" class="flex items-center gap-2.5 text-zinc-100 font-semibold tracking-tight">
+                <span class="size-8 rounded-lg bg-emerald-600/15 border border-emerald-500/30 text-emerald-400 inline-flex items-center justify-center">
+                    <svg class="size-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
+                        <path d="m9 12 2 2 4-4"/>
+                    </svg>
+                </span>
+                <span>ITSM <span class="text-emerald-400">Service Desk</span></span>
             </a>
 
-            <div class="d-flex align-items-center gap-3 ms-auto flex-wrap">
-                <div class="text-white d-flex align-items-center gap-2">
-                    <i class="bi bi-person-circle fs-5 text-secondary"></i>
-                    <span id="navUserName" class="fw-medium">Ładowanie...</span>
-                    <span id="navUserRoleBadge" class="badge rounded-pill bg-secondary">-</span>
+            <div class="flex items-center gap-3 flex-wrap justify-end">
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-800 border border-surface-700">
+                    <span class="size-2 rounded-full bg-emerald-500"></span>
+                    <span id="navUserName" class="text-sm font-medium text-zinc-200">Ładowanie...</span>
+                    <span id="navUserRoleBadge" class="inline-flex items-center py-0.5 px-2 rounded text-[11px] font-semibold border border-zinc-700 bg-zinc-800 text-zinc-300">-</span>
                 </div>
 
                 <a href="/swagger-ui/index.html" target="_blank" rel="noopener"
-                   class="btn btn-outline-light btn-sm d-flex align-items-center gap-1">
-                    <i class="bi bi-code-slash"></i>
+                   class="py-1.5 px-3 inline-flex items-center gap-1.5 text-xs font-medium rounded-lg border border-surface-700 bg-surface-800 text-zinc-300 hover:bg-surface-700 hover:text-white transition">
+                    <svg class="size-3.5 text-emerald-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+                    </svg>
                     API Docs
                 </a>
 
-                <button id="btnLogout" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1">
-                    <i class="bi bi-box-arrow-right"></i>
+                <button id="btnLogout" type="button"
+                        class="py-1.5 px-3 inline-flex items-center gap-1.5 text-xs font-medium rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition">
+                    <svg class="size-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
+                    </svg>
                     Wyloguj
                 </button>
             </div>
-        </div>
-    </nav>
+        </nav>
+    </header>
 
-    <main class="container py-4">
+    <!-- Zawartość główna -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
 
-        <div class="row g-3 mb-4">
-            <div class="col-6 col-lg-3">
-                <div class="card stat-card border-0 shadow-sm h-100">
-                    <div class="card-body d-flex align-items-center justify-content-between">
-                        <div>
-                            <div class="text-muted small text-uppercase fw-semibold">Wszystkie</div>
-                            <div id="statTotal" class="fs-2 fw-bold text-dark">0</div>
-                        </div>
-                        <div class="stat-icon bg-secondary bg-opacity-10 text-secondary">
-                            <i class="bi bi-collection"></i>
-                        </div>
-                    </div>
+        <!-- Karty statystyk (Preline Stats Grid) -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="stat-card flex flex-col bg-surface-900 border border-surface-700 rounded-xl p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wider text-zinc-400">Wszystkie</span>
+                    <span class="size-8 rounded-lg bg-zinc-800 text-zinc-300 inline-flex items-center justify-center">
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>
+                        </svg>
+                    </span>
                 </div>
+                <div id="statTotal" class="mt-2 text-3xl font-bold font-mono text-zinc-100">0</div>
             </div>
 
-            <div class="col-6 col-lg-3">
-                <div class="card stat-card border-0 shadow-sm h-100">
-                    <div class="card-body d-flex align-items-center justify-content-between">
-                        <div>
-                            <div class="text-muted small text-uppercase fw-semibold">Nowe</div>
-                            <div id="statNew" class="fs-2 fw-bold text-primary">0</div>
-                        </div>
-                        <div class="stat-icon bg-primary bg-opacity-10 text-primary">
-                            <i class="bi bi-plus-circle"></i>
-                        </div>
-                    </div>
+            <div class="stat-card flex flex-col bg-surface-900 border border-surface-700 rounded-xl p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wider text-zinc-400">Nowe</span>
+                    <span class="size-8 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400 inline-flex items-center justify-center">
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>
+                        </svg>
+                    </span>
                 </div>
+                <div id="statNew" class="mt-2 text-3xl font-bold font-mono text-sky-400">0</div>
             </div>
 
-            <div class="col-6 col-lg-3">
-                <div class="card stat-card border-0 shadow-sm h-100">
-                    <div class="card-body d-flex align-items-center justify-content-between">
-                        <div>
-                            <div class="text-muted small text-uppercase fw-semibold">W realizacji</div>
-                            <div id="statInProgress" class="fs-2 fw-bold text-warning">0</div>
-                        </div>
-                        <div class="stat-icon bg-warning bg-opacity-10 text-warning">
-                            <i class="bi bi-hourglass-split"></i>
-                        </div>
-                    </div>
+            <div class="stat-card flex flex-col bg-surface-900 border border-surface-700 rounded-xl p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wider text-zinc-400">W realizacji</span>
+                    <span class="size-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 inline-flex items-center justify-center">
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                    </span>
                 </div>
+                <div id="statInProgress" class="mt-2 text-3xl font-bold font-mono text-amber-400">0</div>
             </div>
 
-            <div class="col-6 col-lg-3">
-                <div class="card stat-card border-0 shadow-sm h-100">
-                    <div class="card-body d-flex align-items-center justify-content-between">
-                        <div>
-                            <div class="text-muted small text-uppercase fw-semibold">Rozwiązane / Zamknięte</div>
-                            <div id="statDone" class="fs-2 fw-bold text-success">0</div>
-                        </div>
-                        <div class="stat-icon bg-success bg-opacity-10 text-success">
-                            <i class="bi bi-check-circle"></i>
-                        </div>
-                    </div>
+            <div class="stat-card flex flex-col bg-surface-900 border border-surface-700 rounded-xl p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wider text-zinc-400">Rozwiązane / Zamknięte</span>
+                    <span class="size-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 inline-flex items-center justify-center">
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/>
+                        </svg>
+                    </span>
+                </div>
+                <div id="statDone" class="mt-2 text-3xl font-bold font-mono text-emerald-400">0</div>
+            </div>
+        </section>
+
+        <!-- Pasek filtrów i akcja "+ Nowe zgłoszenie" -->
+        <section class="bg-surface-900 border border-surface-700 rounded-xl p-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                <div class="lg:col-span-2">
+                    <label for="filterStatus" class="block text-xs font-medium text-zinc-400 mb-1">Status</label>
+                    <select id="filterStatus" class="itsm-input py-2 px-3 block w-full rounded-lg text-sm">
+                        <option value="">Wszystkie</option>
+                        <option value="NEW">Nowe</option>
+                        <option value="IN_PROGRESS">W realizacji</option>
+                        <option value="RESOLVED">Rozwiązane</option>
+                        <option value="CLOSED">Zamknięte</option>
+                    </select>
+                </div>
+
+                <div class="lg:col-span-2">
+                    <label for="filterPriority" class="block text-xs font-medium text-zinc-400 mb-1">Priorytet</label>
+                    <select id="filterPriority" class="itsm-input py-2 px-3 block w-full rounded-lg text-sm">
+                        <option value="">Wszystkie</option>
+                        <option value="LOW">Niski</option>
+                        <option value="MEDIUM">Średni</option>
+                        <option value="HIGH">Wysoki</option>
+                        <option value="CRITICAL">Krytyczny</option>
+                    </select>
+                </div>
+
+                <div class="lg:col-span-2">
+                    <label for="filterCategory" class="block text-xs font-medium text-zinc-400 mb-1">Kategoria</label>
+                    <select id="filterCategory" class="itsm-input py-2 px-3 block w-full rounded-lg text-sm">
+                        <option value="">Wszystkie</option>
+                        <option value="HARDWARE">Sprzęt</option>
+                        <option value="ACCESS">Dostępy</option>
+                        <option value="FAILURE">Awarie</option>
+                        <option value="SOFTWARE">Oprogramowanie</option>
+                        <option value="OTHER">Inne</option>
+                    </select>
+                </div>
+
+                <div id="filterAssigneeWrapper" class="lg:col-span-2">
+                    <label for="filterAssignee" class="block text-xs font-medium text-zinc-400 mb-1">Realizator IT</label>
+                    <select id="filterAssignee" class="itsm-input py-2 px-3 block w-full rounded-lg text-sm">
+                        <option value="">Wszyscy</option>
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2 lg:col-span-4 flex items-center justify-end gap-2 pt-1 lg:pt-0">
+                    <button id="btnClearFilters" type="button"
+                            class="py-2 px-3 inline-flex items-center gap-1.5 text-sm font-medium rounded-lg border border-surface-700 bg-surface-800 text-zinc-300 hover:bg-surface-700 hover:text-white transition">
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                        </svg>
+                        Wyczyść
+                    </button>
+
+                    <button id="btnOpenNewTicket" type="button"
+                            data-hs-overlay="#createTicketModal"
+                            class="py-2 px-4 inline-flex items-center gap-1.5 text-sm font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition">
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14"/><path d="M12 5v14"/>
+                        </svg>
+                        Nowe zgłoszenie
+                    </button>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-body">
-                <div class="row g-2 align-items-end">
-                    <div class="col-6 col-md-2">
-                        <label for="filterStatus" class="form-label small text-muted mb-1">Status</label>
-                        <select id="filterStatus" class="form-select form-select-sm">
-                            <option value="">Wszystkie</option>
-                            <option value="NEW">Nowe</option>
-                            <option value="IN_PROGRESS">W realizacji</option>
-                            <option value="RESOLVED">Rozwiązane</option>
-                            <option value="CLOSED">Zamknięte</option>
-                        </select>
-                    </div>
-
-                    <div class="col-6 col-md-2">
-                        <label for="filterPriority" class="form-label small text-muted mb-1">Priorytet</label>
-                        <select id="filterPriority" class="form-select form-select-sm">
-                            <option value="">Wszystkie</option>
-                            <option value="LOW">Niski</option>
-                            <option value="MEDIUM">Średni</option>
-                            <option value="HIGH">Wysoki</option>
-                            <option value="CRITICAL">Krytyczny</option>
-                        </select>
-                    </div>
-
-                    <div class="col-6 col-md-2">
-                        <label for="filterCategory" class="form-label small text-muted mb-1">Kategoria</label>
-                        <select id="filterCategory" class="form-select form-select-sm">
-                            <option value="">Wszystkie</option>
-                            <option value="HARDWARE">Sprzęt</option>
-                            <option value="ACCESS">Dostępy</option>
-                            <option value="FAILURE">Awarie</option>
-                            <option value="SOFTWARE">Oprogramowanie</option>
-                            <option value="OTHER">Inne</option>
-                        </select>
-                    </div>
-
-                    <div id="filterAssigneeWrapper" class="col-6 col-md-2">
-                        <label for="filterAssignee" class="form-label small text-muted mb-1">Realizator IT</label>
-                        <select id="filterAssignee" class="form-select form-select-sm">
-                            <option value="">Wszyscy</option>
-                        </select>
-                    </div>
-
-                    <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end mt-2 mt-md-0">
-                        <button id="btnClearFilters" class="btn btn-outline-secondary btn-sm">
-                            <i class="bi bi-x-circle me-1"></i>Wyczyść filtry
-                        </button>
-                        <button id="btnOpenNewTicket" class="btn btn-primary btn-sm fw-medium"
-                                data-bs-toggle="modal" data-bs-target="#createTicketModal">
-                            <i class="bi bi-plus-lg me-1"></i>Nowe zgłoszenie
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                <h2 class="h6 mb-0 fw-semibold">
-                    <i class="bi bi-list-task me-2 text-primary"></i>Lista zgłoszeń
+        <!-- Tabela zgłoszeń (Preline Data Table Card) -->
+        <section class="bg-surface-900 border border-surface-700 rounded-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-surface-700 flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                    <span class="size-2 rounded-full bg-emerald-500"></span>
+                    Lista zgłoszeń serwisowych
                 </h2>
             </div>
 
-            <div class="card-body p-0">
-                <div id="ticketsLoading" class="text-center py-5 d-none">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p class="text-muted small mt-2 mb-0">Ładowanie zgłoszeń...</p>
-                </div>
-
-                <div id="ticketsEmpty" class="text-center py-5 d-none">
-                    <i class="bi bi-inbox fs-1 text-muted"></i>
-                    <p class="text-muted mt-2 mb-0">Brak zgłoszeń spełniających kryteria.</p>
-                </div>
-
-                <div id="ticketsTableWrapper" class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                        <tr>
-                            <th class="ps-3">#ID</th>
-                            <th>Tytuł</th>
-                            <th>Kategoria</th>
-                            <th>Priorytet</th>
-                            <th>Status</th>
-                            <th>Zgłaszający</th>
-                            <th>Realizator</th>
-                            <th class="pe-3">Data utworzenia</th>
-                        </tr>
-                        </thead>
-                        <tbody id="ticketsTableBody"></tbody>
-                    </table>
-                </div>
+            <!-- Spinner ładowania -->
+            <div id="ticketsLoading" class="hidden py-14 text-center">
+                <div class="animate-spin inline-block size-7 border-[3px] border-current border-t-transparent text-emerald-500 rounded-full" role="status"></div>
+                <p class="text-xs text-zinc-400 mt-2">Pobieranie zgłoszeń z bazy...</p>
             </div>
-        </div>
 
+            <!-- Pusty stan -->
+            <div id="ticketsEmpty" class="hidden py-14 text-center">
+                <svg class="size-10 mx-auto text-zinc-600 mb-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+                </svg>
+                <p class="text-sm text-zinc-400">Brak zgłoszeń spełniających wybrane kryteria.</p>
+            </div>
+
+            <!-- Tabela -->
+            <div id="ticketsTableWrapper" class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-surface-700">
+                    <thead class="bg-surface-800/70">
+                    <tr>
+                        <th scope="col" class="px-5 py-3 text-start text-xs font-semibold uppercase tracking-wider text-zinc-400">#ID</th>
+                        <th scope="col" class="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Tytuł</th>
+                        <th scope="col" class="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Kategoria</th>
+                        <th scope="col" class="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Priorytet</th>
+                        <th scope="col" class="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Status</th>
+                        <th scope="col" class="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Zgłaszający</th>
+                        <th scope="col" class="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Realizator</th>
+                        <th scope="col" class="px-5 py-3 text-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Utworzono</th>
+                    </tr>
+                    </thead>
+                    <tbody id="ticketsTableBody" class="divide-y divide-surface-700/70"></tbody>
+                </table>
+            </div>
+        </section>
     </main>
 </div>
 
-<div class="modal fade" id="createTicketModal" tabindex="-1" aria-labelledby="createTicketModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
+<!-- Modal Preline UI: + Nowe zgłoszenie -->
+<div id="createTicketModal"
+     class="hs-overlay hidden size-full fixed top-0 start-0 z-[80] overflow-x-hidden overflow-y-auto pointer-events-none"
+     role="dialog" tabindex="-1" aria-labelledby="createTicketModalLabel">
+    <div class="sm:max-w-lg sm:w-full m-3 sm:mx-auto min-h-[calc(100%-3.5rem)] flex items-center">
+        <div class="w-full flex flex-col bg-surface-900 border border-surface-700 shadow-2xl rounded-xl pointer-events-auto">
             <form id="createTicketForm">
-                <div class="modal-header">
-                    <h5 class="modal-title fw-semibold" id="createTicketModalLabel">
-                        <i class="bi bi-plus-circle text-primary me-2"></i>Nowe zgłoszenie
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+                <!-- Nagłówek modala -->
+                <div class="flex justify-between items-center py-3.5 px-5 border-b border-surface-700">
+                    <h3 id="createTicketModalLabel" class="font-semibold text-zinc-100 flex items-center gap-2">
+                        <span class="size-2 rounded-full bg-emerald-500"></span>
+                        Nowe zgłoszenie
+                    </h3>
+                    <button type="button"
+                            class="size-8 inline-flex justify-center items-center rounded-lg border border-transparent text-zinc-400 hover:bg-surface-800 hover:text-zinc-200 transition"
+                            aria-label="Zamknij" data-hs-overlay="#createTicketModal">
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                        </svg>
+                    </button>
                 </div>
 
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="ticketTitle" class="form-label fw-medium">Tytuł <span class="text-danger">*</span></label>
-                        <input type="text" id="ticketTitle" class="form-control" maxlength="200"
-                               placeholder="np. Nie działa drukarka w pokoju 204" required>
+                <!-- Treść formularza -->
+                <div class="p-5 space-y-4">
+                    <div>
+                        <label for="ticketTitle" class="block text-xs font-medium text-zinc-300 mb-1.5">
+                            Tytuł zgłoszenia <span class="text-red-400">*</span>
+                        </label>
+                        <input type="text" id="ticketTitle" maxlength="200" required
+                               placeholder="np. Nie działa drukarka w pokoju 204"
+                               class="itsm-input py-2.5 px-3 block w-full rounded-lg text-sm">
                     </div>
 
-                    <div class="mb-3">
-                        <label for="ticketDescription" class="form-label fw-medium">Opis problemu <span class="text-danger">*</span></label>
-                        <textarea id="ticketDescription" class="form-control" rows="4"
-                                  placeholder="Opisz dokładnie problem lub potrzebę..." required></textarea>
+                    <div>
+                        <label for="ticketDescription" class="block text-xs font-medium text-zinc-300 mb-1.5">
+                            Opis problemu <span class="text-red-400">*</span>
+                        </label>
+                        <textarea id="ticketDescription" rows="4" required
+                                  placeholder="Opisz dokładnie problem, komunikat błędu lub potrzebę..."
+                                  class="itsm-input py-2.5 px-3 block w-full rounded-lg text-sm"></textarea>
                     </div>
 
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label for="ticketCategory" class="form-label fw-medium">Kategoria</label>
-                            <select id="ticketCategory" class="form-select" required>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="ticketCategory" class="block text-xs font-medium text-zinc-300 mb-1.5">Kategoria</label>
+                            <select id="ticketCategory" required class="itsm-input py-2.5 px-3 block w-full rounded-lg text-sm">
                                 <option value="HARDWARE">Sprzęt</option>
                                 <option value="SOFTWARE">Oprogramowanie</option>
                                 <option value="ACCESS">Dostępy</option>
@@ -260,9 +307,9 @@
                             </select>
                         </div>
 
-                        <div class="col-md-6">
-                            <label for="ticketPriority" class="form-label fw-medium">Priorytet</label>
-                            <select id="ticketPriority" class="form-select" required>
+                        <div>
+                            <label for="ticketPriority" class="block text-xs font-medium text-zinc-300 mb-1.5">Priorytet</label>
+                            <select id="ticketPriority" required class="itsm-input py-2.5 px-3 block w-full rounded-lg text-sm">
                                 <option value="LOW">Niski</option>
                                 <option value="MEDIUM" selected>Średni</option>
                                 <option value="HIGH">Wysoki</option>
@@ -272,10 +319,15 @@
                     </div>
                 </div>
 
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
-                    <button id="btnSubmitTicket" type="submit" class="btn btn-primary">
-                        <i class="bi bi-send me-1"></i>Utwórz zgłoszenie
+                <!-- Stopka modala -->
+                <div class="flex justify-end items-center gap-2 py-3.5 px-5 border-t border-surface-700">
+                    <button type="button" data-hs-overlay="#createTicketModal"
+                            class="py-2 px-3.5 text-sm font-medium rounded-lg border border-surface-700 bg-surface-800 text-zinc-300 hover:bg-surface-700 hover:text-white transition">
+                        Anuluj
+                    </button>
+                    <button id="btnSubmitTicket" type="submit"
+                            class="py-2 px-4 inline-flex items-center gap-1.5 text-sm font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 transition">
+                        Utwórz zgłoszenie
                     </button>
                 </div>
             </form>
@@ -283,7 +335,9 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Preline UI JS -->
+<script src="https://cdn.jsdelivr.net/npm/preline@2/dist/preline.min.js"></script>
+<!-- Logika Dashboardu (ES Module) -->
 <script type="module" src="/js/dashboard.js"></script>
 </body>
 </html>

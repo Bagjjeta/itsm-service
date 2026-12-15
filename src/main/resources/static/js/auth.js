@@ -31,8 +31,9 @@ export async function initAuth() {
         clientId: config.clientId || FALLBACK_AUTH_CONFIG.clientId
     });
 
+    // Od razu przekierowuje niezalogowanego użytkownika na formularz Keycloaka
     const authenticated = await keycloak.init({
-        onLoad: 'check-sso',
+        onLoad: 'login-required',
         pkceMethod: 'S256',
         checkLoginIframe: false
     });
@@ -78,7 +79,6 @@ async function loadUserProfile() {
     const token = await getValidToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-    // 1. Docelowy kontrakt API: GET /api/auth/me
     try {
         const res = await fetch('/api/auth/me', { headers });
         if (res.ok) {
@@ -88,17 +88,15 @@ async function loadUserProfile() {
         console.warn('Brak /api/auth/me, próbuję /api/users/me...');
     }
 
-    // 2. Obecny endpoint w repozytorium: GET /api/users/me
     try {
         const res = await fetch('/api/users/me', { headers });
         if (res.ok) {
             return await res.json();
         }
     } catch (e) {
-        console.warn('Brak /api/users/me, odczytuję profil bezpośrednio z tokena JWT...');
+        console.warn('Brak /api/users/me, odczytuję profil z tokena JWT...');
     }
 
-    // 3. Fallback z tokena Keycloaka
     const parsed = keycloak.tokenParsed || {};
     const roles = parsed.realm_access?.roles || [];
     let role = 'EMPLOYEE';
